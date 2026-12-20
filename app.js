@@ -1,18 +1,160 @@
-(()=>{'use strict';
-const S=id=>document.getElementById(id), E=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n},API=window.UCDrop;
-if(!API||!Array.isArray(API.packages)||!API.packages.length){S('promoMsg').textContent='Каталог не загрузился. Обнови страницу.';return}
-const rub=k=>new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',minimumFractionDigits:k%100===0?0:2,maximumFractionDigits:2}).format(k/100), u=n=>new Intl.NumberFormat('ru-RU').format(n)+' UC';
-let selected=API.packages[0].id, code='',locked=false;const buttons=new Map();
-function q(){return API.getQuote(selected,code)}
-function unlock(){locked=false;S('confirmed').hidden=true}
-function renderQuote(){const x=q();S('amount').textContent=u(x.uc);S('base').textContent=rub(x.priceKop);S('discount').textContent=x.discountKop?'−'+rub(x.discountKop):rub(0);S('total').textContent=rub(x.totalKop);S('orderBtn').disabled=locked;buttons.forEach((b,id)=>b.setAttribute('aria-pressed',String(id===selected)))}
-function select(id){selected=id;unlock();renderQuote();S('budgetMsg').textContent=''}
-for(const p of API.packages){const b=E('button','pack');b.type='button';b.setAttribute('aria-label','Выбрать '+u(p.uc)+' за '+rub(p.priceKop));const coin=E('span','coin','UC'),mark=E('span','mark');coin.setAttribute('aria-hidden','true');mark.setAttribute('aria-hidden','true');b.append(coin,mark,E('strong','',u(p.uc)),E('small','',rub(p.priceKop)));b.addEventListener('click',()=>select(p.id));buttons.set(p.id,b);S('packs').append(b)}
-function promo(){const x=API.getQuote(selected,S('promo').value.trim());code=x.promoStatus==='applied'?x.promoCode:'';unlock();renderQuote();const m=S('promoMsg');m.classList.toggle('err',x.promoStatus==='invalid');m.textContent=x.promoStatus==='applied'?'DROP10 применён: демо-скидка 10%.':x.promoStatus==='invalid'?'Такого демо-кода нет. Скидка не применена.':'Промокод не применён. Можно ввести DROP10.'}
-S('promoForm').addEventListener('submit',ev=>{ev.preventDefault();promo()});
-S('promo').addEventListener('input',()=>{if(code){code='';unlock();renderQuote()}S('promoMsg').classList.remove('err');S('promoMsg').textContent=S('promo').value.trim()?'Чтобы проверить код, нажми «Применить».':'Попробуй DROP10 для тестовой скидки.'});
-S('budgetForm').addEventListener('submit',ev=>{ev.preventDefault();const raw=S('budget').value.trim().replace(/\s/g,'').replace(',','.');if(!/^\d{1,8}(\.\d{1,2})?$/.test(raw)||Number(raw)<=0){S('budgetMsg').textContent='Введи положительную сумму, например 500 или 500,50.';return}const k=Math.round(Number(raw)*100);const match=API.packages.map(p=>API.getQuote(p.id,code)).filter(x=>x.totalKop<=k).sort((a,b)=>b.uc-a.uc)[0];if(!match){S('budgetMsg').textContent='На этот бюджет тестовых пакетов нет.';return}select(match.packageId);S('budgetMsg').textContent='Подобран пакет '+u(match.uc)+' за '+rub(match.totalKop)+'. Остаток бюджета: '+rub(k-match.totalKop)+'.'});
-const dt=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'short'});function history(){const list=API.listOrders();S('records').replaceChildren();S('histEmpty').hidden=!!list.length;S('clearBtn').hidden=!list.length;for(const o of list){const li=E('li'),left=E('div'),when=new Date(o.createdAt);left.append(E('strong','',u(o.uc)),E('p','',Number.isFinite(+when)?dt.format(when):'Тестовый заказ'));li.append(left,E('b','',rub(o.totalKop)));S('records').append(li)}}
-S('orderBtn').addEventListener('click',()=>{if(locked)return;try{const o=API.addOrder(selected,code);locked=true;S('orderBtn').disabled=true;const n=S('confirmed');n.hidden=false;n.textContent='Демо-заказ создан: '+u(o.uc)+' за '+rub(o.totalKop)+'. Оплаты не было. Чтобы повторить, выбери пакет ещё раз.';S('historyMsg').textContent='';history()}catch{const n=S('confirmed');n.hidden=false;n.textContent='Не удалось создать демо-заказ в этом браузере.'}});
-S('clearBtn').addEventListener('click',()=>{S('clearActions').hidden=false;S('cancelClear').focus()});S('cancelClear').addEventListener('click',()=>{S('clearActions').hidden=true;S('clearBtn').focus()});S('yesClear').addEventListener('click',()=>{API.clearOrders();S('clearActions').hidden=true;unlock();renderQuote();history();S('historyMsg').textContent='Демо-история очищена.'});
-renderQuote();history()})();
+(() => {
+  "use strict";
+  const el = (id) => document.getElementById(id);
+  const api = window.UCDrop;
+  if (!api?.packages?.length) {
+    el("promoMsg").textContent = "Не удалось загрузить каталог. Обнови страницу.";
+    return;
+  }
+  const svgNs = "http://www.w3.org/2000/svg";
+  function node(tag, name, value) {
+    const n = document.createElement(tag);
+    if (name) n.className = name;
+    if (value !== undefined) n.textContent = value;
+    return n;
+  }
+  function svg(tag, attrs, value) {
+    const n = document.createElementNS(svgNs, tag);
+    for (const [k,v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    if (value !== undefined) n.textContent = value;
+    return n;
+  }
+  function icon(id) {
+    const n = svg("svg", {class:"icon", "aria-hidden":"true", focusable:"false"});
+    n.append(svg("use", {href:"#i-" + id}));
+    return n;
+  }
+  const fmt0 = new Intl.NumberFormat("ru-RU", {style:"currency",currency:"RUB",minimumFractionDigits:0,maximumFractionDigits:0});
+  const fmt2 = new Intl.NumberFormat("ru-RU", {style:"currency",currency:"RUB",minimumFractionDigits:2,maximumFractionDigits:2});
+  const num = new Intl.NumberFormat("ru-RU");
+  const rub = (kop) => (kop % 100 ? fmt2 : fmt0).format(kop / 100);
+  const uc = (n) => num.format(n) + " UC";
+  const dt = new Intl.DateTimeFormat("ru-RU", {dateStyle:"short", timeStyle:"short"});
+  let selected = api.packages[0].id, code = "", locked = false, byUnit = false;
+  const cards = new Map();
+  function ticketArt(level) {
+    const art = svg("svg", {class:"pack-art", viewBox:"0 0 94 44", "aria-hidden":"true", focusable:"false"});
+    const cut = "M4 0h46l4 4v5c-3 1-3 4 0 5v6l-4 4H4l-4-4v-5c3-1 3-4 0-5V4z";
+    const count = level < 2 ? 1 : (level < 4 ? 2 : 3);
+    const group = svg("g",{transform:"translate(4 13) rotate(-8 27 12)"});
+    for (let i=count-1;i>=1;i--) {
+      group.append(svg("path",{d:cut,transform:"translate("+i*7+" "+(-i*3)+")",fill:i===1?"#6f613e":"#4d4a36",stroke:"currentColor","stroke-width":"1.3"}));
+    }
+    group.append(svg("path",{d:cut,fill:"#282b20",stroke:"currentColor","stroke-width":"1.65"}));
+    group.append(svg("path",{d:"M4.6 6 7.8 3.5h29.5v17H7.8L4.6 18",fill:"none",stroke:"currentColor","stroke-width":".7",opacity:".8"}));
+    group.append(svg("path",{d:"M41 3v18",fill:"none",stroke:"currentColor","stroke-width":".9","stroke-dasharray":"2 2"}));
+    group.append(svg("path",{d:"M45 6.5v11m2.8-11v11m2-11v11",fill:"none",stroke:"currentColor","stroke-width":"1",opacity:".7"}));
+    group.append(svg("text",{x:"20.8",y:"16.6","font-family":"system-ui,sans-serif","font-size":"12.3","font-weight":"900","letter-spacing":"-.65","text-anchor":"middle",fill:"currentColor"},"UC"));
+    art.append(group);
+    return art;
+  }
+  api.packages.forEach((p,index) => {
+    const b = node("button","pack"); b.type="button";
+    const id = node("span","pack-code","UC / "+String(index+1).padStart(2,"0"));
+    id.setAttribute("aria-hidden","true");
+    const mark = node("span","pack-mark"); mark.setAttribute("aria-hidden","true"); mark.append(icon("check"));
+    const amount = node("span","pack-value",num.format(p.uc)+" "); amount.append(node("span","pack-unit","UC"));
+    const price = node("span","pack-price"), money = node("span"), unit = node("small");
+    price.append(money, unit); b.append(id, mark, ticketArt(index), amount, price);
+    b.addEventListener("click", () => select(p.id));
+    cards.set(p.id,{b,money,unit}); el("packs").append(b);
+  });
+  const quote = () => api.getQuote(selected,code);
+  function unlock() {
+    locked = false;
+    el("confirmed").hidden = true;
+    el("confirmed").textContent = "";
+  }
+  function budgetHint() {
+    el("budgetMsg").className = "status";
+    el("budgetMsg").textContent = "Найдём самый большой пакет, который укладывается в сумму.";
+    el("budget").removeAttribute("aria-invalid");
+  }
+  function render() {
+    const q = quote();
+    el("amount").textContent = uc(q.uc); el("base").textContent = rub(q.priceKop);
+    el("discount").textContent = q.discountKop ? "−" + rub(q.discountKop) : rub(0);
+    el("total").textContent = rub(q.totalKop); el("orderBtn").disabled = locked;
+    el("jumpPack").textContent = "· " + uc(q.uc) + " за " + rub(q.totalKop);
+    el("viewPackage").setAttribute("aria-pressed", String(!byUnit));
+    el("viewUnit").setAttribute("aria-pressed", String(byUnit));
+    api.packages.forEach((p) => {
+      const c = cards.get(p.id), total = api.getQuote(p.id,code).totalKop;
+      const price = byUnit ? Math.round(total*100 / p.uc) : total;
+      c.b.setAttribute("aria-pressed", String(p.id===selected));
+      c.b.setAttribute("aria-label","Выбрать "+uc(p.uc)+" за "+rub(total)+(byUnit?", "+rub(price)+" за 100 UC":""));
+      c.money.textContent = rub(price); c.unit.textContent = byUnit ? "за 100 UC" : "за пакет";
+    });
+  }
+  function select(id, resetBudget=true) {
+    selected = id; unlock(); render();
+    if (resetBudget) budgetHint();
+  }
+  for (const [id,v] of [["viewPackage",false],["viewUnit",true]]) {
+    el(id).addEventListener("click", () => {
+      byUnit = v; render();
+      el("viewStatus").textContent = v ? "Цены показаны за 100 UC." : "Цены показаны за целый пакет.";
+    });
+  }
+  function promo() {
+    const x = api.getQuote(selected,el("promo").value.trim()), before = code;
+    code = x.promoStatus === "applied" ? x.promoCode : "";
+    if (code!==before) budgetHint();
+    unlock(); render();
+    const m = el("promoMsg");
+    const invalid = x.promoStatus==="invalid";
+    m.className = "status"+(invalid?" err":code?" good":"");
+    if (invalid) el("promo").setAttribute("aria-invalid","true"); else el("promo").removeAttribute("aria-invalid");
+    m.textContent = code ? "DROP10 применён: демо-скидка 10%." : invalid ? "Такого демо-кода нет. Скидка не применена." : "Промокод не применён.";
+  }
+  el("promoForm").addEventListener("submit", (ev) => { ev.preventDefault(); promo(); });
+  el("quickPromo").addEventListener("click", () => { el("promo").value="DROP10"; promo(); });
+  el("promo").addEventListener("input", () => {
+    if (code) { code=""; unlock(); render(); budgetHint(); }
+    el("promo").removeAttribute("aria-invalid"); el("promoMsg").className="status";
+    el("promoMsg").textContent=el("promo").value.trim()?"Чтобы проверить код, нажми «Применить».":"";
+  });
+  el("budget").addEventListener("input", budgetHint);
+  el("budgetForm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const raw = el("budget").value.trim().replace(/\s/g,"").replace(",",".");
+    const m = el("budgetMsg"), invalid = !/^\d{1,8}(\.\d{1,2})?$/.test(raw) || Number(raw)<=0;
+    if (invalid) {
+      m.className="status err"; el("budget").setAttribute("aria-invalid","true");
+      m.textContent="Введи положительную сумму, например 500 или 500,50."; return;
+    }
+    el("budget").removeAttribute("aria-invalid");
+    const k = Math.round(Number(raw)*100), match = api.packages.map((p)=>api.getQuote(p.id,code)).filter((q)=>q.totalKop<=k).sort((a,b)=>b.uc-a.uc)[0];
+    if (!match) {m.className="status"; m.textContent="На этот бюджет тестовых пакетов нет."; return;}
+    select(match.packageId,false); m.className="status good";
+    m.textContent="Подобран пакет "+uc(match.uc)+" за "+rub(match.totalKop)+". Остаток бюджета: "+rub(k-match.totalKop)+".";
+  });
+  function history() {
+    const list=api.listOrders(), records=el("records");
+    records.replaceChildren(); el("histEmpty").hidden=!!list.length; el("clearBtn").hidden=!list.length;
+    for (const o of list) {
+      const li=node("li"), group=node("div"), when=new Date(o.createdAt), valid=Number.isFinite(+when);
+      const time=node("time","",valid?dt.format(when):"Тестовый заказ");
+      if (valid) time.dateTime = when.toISOString();
+      group.append(node("strong","",uc(o.uc)),time); li.append(group,node("b","",rub(o.totalKop))); records.append(li);
+    }
+  }
+  el("orderBtn").addEventListener("click", () => {
+    if (locked) return;
+    const message = el("confirmed");
+    try {
+      const o=api.addOrder(selected,code); locked=true; el("orderBtn").disabled=true;
+      message.hidden=false; message.textContent="Демо-заказ создан: "+uc(o.uc)+" за "+rub(o.totalKop)+". Оплаты не было. Чтобы повторить, выбери пакет ещё раз.";
+      el("historyMsg").textContent=""; history();
+    } catch { message.hidden=false; message.textContent="Не удалось создать демо-заказ в этом браузере."; }
+  });
+  el("clearBtn").addEventListener("click", () => { el("clearActions").hidden=false; el("cancelClear").focus(); });
+  el("cancelClear").addEventListener("click", () => { el("clearActions").hidden=true; el("clearBtn").focus(); });
+  el("yesClear").addEventListener("click", () => {
+    api.clearOrders(); el("clearActions").hidden=true; unlock(); render(); history();
+    const msg=el("historyMsg"); msg.textContent="Демо-история очищена.";
+    el("hist-title").setAttribute("tabindex","-1"); el("hist-title").focus({preventScroll:true});
+  });
+  window.addEventListener("storage", (ev) => { if (!ev.key || ev.key==="uc-drop:demo-orders:v1") history(); });
+  render(); history();
+})();
