@@ -8,9 +8,9 @@
   <title>UC Drop · Полевой каталог для PUBG Mobile</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23f8bd51'/%3E%3Cpath d='m10 22 22-11 22 11-22 11zM10 28l19 10v17L10 45zm44 0L35 38v17l19-10z' fill='%23131a15'/%3E%3C/svg%3E">
   <link rel="preload" as="image" href="hero-drop.webp" type="image/webp" fetchpriority="high">
-  <link rel="stylesheet" href="refresh.css?v=2">
+  <link rel="stylesheet" href="refresh.css?v=3">
   <script src="engine.js" defer></script>
-  <script src="app.js?v=2" defer></script>
+  <script src="app.js?v=3" defer></script>
 </head>
 <body id="top">
 <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -20,6 +20,7 @@
     <symbol id="i-diag" viewBox="0 0 24 24"><path d="M6 17 18 5M8 5h10v10"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><path d="M4.2 9a8.3 8.3 0 1 1-.2 5m.2-5H1.5m2.7 0V6M12 7v5l3 2"/></symbol>
     <symbol id="i-calculator" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2m-8 4h2m4 0h2"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><path d="M3 7h15m-4-4 4 4-4 4m7 6H6m4-4-4 4 4 4"/></symbol>
     <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7h15a2 2 0 0 1 2 2v10H5a2 2 0 0 1-2-2V7Zm0 0c0-1 .7-1.6 1.7-1.9l11-2.2V7m5.3 5h-5v4h5z"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
@@ -53,7 +54,8 @@
     <section class="catalog" id="catalog" aria-labelledby="catalog-title">
       <div class="section-top"><div><p class="overline"><span class="part">01</span> / СНАРЯЖЕНИЕ</p><h2 id="catalog-title">Пакеты UC</h2></div><span class="serial" aria-hidden="true">06 <i>/</i> ШТ.</span></div>
       <p class="section-sub">Цены тестовые. Сравни пакеты целиком или по цене за 100 UC.</p>
-      <div class="view-controls" role="group" aria-label="Отображение цен"><button type="button" class="view-btn" id="viewPackage" aria-pressed="true">За пакет</button><button type="button" class="view-btn" id="viewUnit" aria-pressed="false">За 100 UC</button></div>
+      <div class="catalog-tools"><div class="view-controls" role="group" aria-label="Отображение цен"><button type="button" class="view-btn" id="viewPackage" aria-pressed="true">За пакет</button><button type="button" class="view-btn" id="viewUnit" aria-pressed="false">За 100 UC</button></div>
+      <a class="compare-jump" id="compareJump" href="#compare" hidden><svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg>Сравнить пакеты</a></div>
       <span class="sr-only" id="viewStatus" role="status"></span>
       <div id="packs" class="packs" role="group" aria-label="Выбор тестового пакета"></div>
       <a href="#quote" class="calc-jump" id="calcJump"><span>К расчёту <span id="jumpPack"></span></span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
@@ -63,7 +65,7 @@
     </section>
     <aside class="calc" id="quote" aria-labelledby="quote-title">
       <div class="calc-top"><p class="overline"><span class="part">02</span> / РАСЧЁТ</p><svg class="icon calc-icon" aria-hidden="true"><use href="#i-calculator"/></svg></div>
-      <h2 id="quote-title">Калькулятор</h2>
+      <h2 id="quote-title" tabindex="-1">Калькулятор</h2>
       <dl class="receipt"><div><dt>Пакет</dt><dd id="amount">…</dd></div><div><dt>До скидки</dt><dd id="base">…</dd></div><div><dt>Скидка</dt><dd id="discount">…</dd></div></dl>
       <form id="promoForm"><label for="promo">Демо-промокод</label><div class="form-row"><input id="promo" type="text" maxlength="24" placeholder="Введи код" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="promoMsg"><button class="action action-dark" type="submit">Применить</button></div></form>
       <button class="coupon" type="button" id="quickPromo" aria-label="Применить DROP10, скидка 10 процентов"><svg class="icon" aria-hidden="true"><use href="#i-tag"/></svg><strong>DROP10</strong><span>−10%</span></button>
@@ -73,8 +75,26 @@
       <p class="privacy"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Без оплаты и данных игрока</p><p class="confirmation" id="confirmed" role="status" hidden></p>
     </aside>
   </div>
+  <section class="compare" id="compare" aria-labelledby="compare-title" hidden>
+    <div class="compare-heading"><div><p class="overline"><span class="part">03</span> / АНАЛИТИКА</p><h2 id="compare-title">Сравнение пакетов</h2></div><span class="compare-mark" aria-hidden="true"><svg class="icon"><use href="#i-compare"/></svg></span></div>
+    <p class="section-sub" id="cmp-note">Выбери два пакета: сравни сумму и посмотри, сколько стоит каждая сотня UC.</p>
+    <div class="cmp-pair"><div class="compare-col">
+        <label for="cmpA"><span>Первый пакет</span><b aria-hidden="true">A</b></label>
+        <div class="cmp-selector"><select id="cmpA" aria-describedby="cmp-note"></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></div>
+        <dl class="cmp-specs"><div><dt>За пакет</dt><dd id="cmpTotalA">…</dd></div><div><dt>За 100 UC</dt><dd id="cmpUnitA">…</dd></div></dl>
+        <button type="button" class="cmp-apply" id="cmpUseA"><span>В калькулятор</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </div>
+<div class="compare-col">
+        <label for="cmpB"><span>Второй пакет</span><b aria-hidden="true">B</b></label>
+        <div class="cmp-selector"><select id="cmpB" aria-describedby="cmp-note"></select><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></div>
+        <dl class="cmp-specs"><div><dt>За пакет</dt><dd id="cmpTotalB">…</dd></div><div><dt>За 100 UC</dt><dd id="cmpUnitB">…</dd></div></dl>
+        <button type="button" class="cmp-apply" id="cmpUseB"><span>В калькулятор</span><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </div></div>
+    <div class="cmp-result" role="status" aria-atomic="true"><div class="cmp-delta" aria-hidden="true">∆</div><div><strong id="cmpDelta"></strong><p id="cmpSummary"></p></div></div>
+    <p class="cmp-promo" id="cmpPromo">Цены тестовые, без промокода.</p>
+  </section>
   <section id="history" class="history" aria-labelledby="hist-title">
-    <div class="hist-head"><div><p class="overline"><span class="part">03</span> / ЖУРНАЛ</p><h2 id="hist-title">Мои демо-заказы</h2></div><button class="text-btn" type="button" id="clearBtn" hidden>Очистить историю</button></div>
+    <div class="hist-head"><div><p class="overline"><span class="part">04</span> / ЖУРНАЛ</p><h2 id="hist-title">Мои демо-заказы</h2></div><button class="text-btn" type="button" id="clearBtn" hidden>Очистить историю</button></div>
     <p class="section-sub">История сохраняется только в этом браузере.</p>
     <div id="clearActions" class="clear-actions" hidden><span>Удалить все местные записи?</span><button class="action action-dark" type="button" id="cancelClear">Отмена</button><button class="action action-dark" type="button" id="yesClear">Удалить записи</button></div>
     <div class="empty" id="histEmpty"><span class="empty-icon"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span><div><strong>Пока нет заказов</strong><p>Создай первый демо-заказ, и его расчёт появится здесь.</p></div></div>

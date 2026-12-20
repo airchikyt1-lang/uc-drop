@@ -70,7 +70,49 @@
     el("budgetMsg").textContent = "Найдём самый большой пакет, который укладывается в сумму.";
     el("budget").removeAttribute("aria-invalid");
   }
+  // The comparison has its own choices; browsing it never changes the receipt.
+  const sides=["A","B"];
+  const cmpIds={A:api.packages[1].id,B:api.packages[2].id};
+  const cmpFields={};
+  for (const side of sides) {
+    const field=el("cmp"+side), use=el("cmpUse"+side);
+    cmpFields[side]={field,use,total:el("cmpTotal"+side),unit:el("cmpUnit"+side)};
+    for(const pack of api.packages){
+      const o=node("option","",uc(pack.uc)); o.value=pack.id; field.append(o);
+    }
+    field.value=cmpIds[side];
+    field.addEventListener("change",()=>{
+      const next=field.value,other=side==="A"?"B":"A";
+      // Choosing the opposite package swaps the two, never yielding a duplicate.
+      if(next===cmpIds[other]) cmpIds[other]=cmpIds[side];
+      cmpIds[side]=next; comparison();
+    });
+    use.addEventListener("click",()=>{
+      select(cmpIds[side]); el("quote-title").focus({preventScroll:true});
+      el("quote").scrollIntoView({block:"start"});
+    });
+  }
+  function comparison(){
+    const qs=sides.map(side=>api.getQuote(cmpIds[side],code));
+    qs.forEach((q,i)=>{
+      const item=cmpFields[sides[i]];
+      item.field.value=q.packageId;
+      item.total.textContent=rub(q.totalKop);
+      item.unit.textContent=rub(Math.round(q.totalKop*100/q.uc));
+      item.use.setAttribute("aria-label","В калькулятор: "+uc(q.uc));
+    });
+    const [small,big]=qs.slice().sort((a,b)=>a.uc-b.uc);
+    const cmp=small.totalKop*big.uc-big.totalKop*small.uc;
+    const better=cmp>0?big:small;
+    const delta="Ещё "+uc(big.uc-small.uc)+" за "+rub(big.totalKop-small.totalKop);
+    const summary=cmp===0?"У обоих пакетов одинаковая цена за 100 UC.":"Если важна цена за 100 UC, выгоднее пакет "+uc(better.uc)+".";
+    if(el("cmpDelta").textContent!==delta) el("cmpDelta").textContent=delta;
+    if(el("cmpSummary").textContent!==summary) el("cmpSummary").textContent=summary;
+    el("cmpPromo").textContent=code?"Цены тестовые, учтена скидка DROP10.":"Цены тестовые, без промокода.";
+  }
+  el("compare").hidden=false; el("compareJump").hidden=false;
   function render() {
+    comparison();
     const q = quote();
     el("amount").textContent = uc(q.uc); el("base").textContent = rub(q.priceKop);
     el("discount").textContent = q.discountKop ? "−" + rub(q.discountKop) : rub(0);
@@ -156,5 +198,14 @@
     el("hist-title").setAttribute("tabindex","-1"); el("hist-title").focus({preventScroll:true});
   });
   window.addEventListener("storage", (ev) => { if (!ev.key || ev.key==="uc-drop:demo-orders:v1") history(); });
+  if ("IntersectionObserver" in window && window.matchMedia("(prefers-reduced-motion:no-preference)").matches){
+    const once=new IntersectionObserver((entries,observer)=>{
+      for(const entry of entries){
+        if(!entry.isIntersecting) continue;
+        entry.target.classList.add("uc-arrived"); observer.unobserve(entry.target);
+      }
+    },{threshold:.08});
+    for(const id of ["catalog","quote","compare","history"]) once.observe(el(id));
+  }
   render(); history();
 })();
